@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
 
 Route::middleware('api')->group(function () {
     Route::get('/health', function (Request $request) {
@@ -25,4 +25,13 @@ Route::middleware('api')->group(function () {
     Route::post('/cart/items', [\App\Http\Controllers\Api\CartController::class, 'addItem']);
     Route::patch('/cart/items/{id}', [\App\Http\Controllers\Api\CartController::class, 'updateItem']);
     Route::delete('/cart/items/{id}', [\App\Http\Controllers\Api\CartController::class, 'removeItem']);
+
+    // Checkout
+    Route::post('/checkout', [\App\Http\Controllers\Api\CheckoutController::class, 'checkout']);
+
+    // Admin routes (protected)
+    Route::prefix('admin')->middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::apiResource('products', \App\Http\Controllers\Api\Admin\ProductAdminController::class);
+        Route::apiResource('categories', \App\Http\Controllers\Api\Admin\CategoryAdminController::class);
+    });
 });
