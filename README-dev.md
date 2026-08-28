@@ -1,4 +1,4 @@
-# Development README
+## Development README
 
 ## Requisitos
 - Docker
@@ -45,6 +45,19 @@ docker compose exec frontend npm install
 # En dev:
 docker compose exec frontend npm run dev
 ```
+
+## Sanctum + CORS (Autenticación)
+
+Para habilitar autenticación basada en cookies (Laravel Sanctum) y CORS para desarrollo sigue las instrucciones en:
+
+backend/stubs/notes/sanctum-setup.md
+
+Resumen rápido:
+- Desde el contenedor workspace: `composer require laravel/sanctum`
+- Publish y migraciones: `php artisan vendor:publish --provider="Laravel\\Sanctum\\SanctumServiceProvider"` y `php artisan migrate`
+- Ajustar .env (SANCTUM_STATEFUL_DOMAINS, SESSION_DOMAIN)
+- Copiar el stub de config/cors.php a config/cors.php o mergear la configuración
+- Opcional: agregar EnsureFrontendRequestsAreStateful a app/Http/Kernel.php
 
 ## Servicios
 - Frontend: http://localhost:3000
