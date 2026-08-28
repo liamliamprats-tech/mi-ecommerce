@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: mi-ecommerce-backend
+    container_name: mi-ecommerce-backend
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+      - storage:/var/www/html/storage
+      - ./backend/.env.local:/var/www/html/.env
+    env_file:
+      - ./.env
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8000:8000"
+    command: ["/var/www/html/docker/entrypoint/backend-entrypoint.sh"]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: mi-ecommerce-frontend
+    container_name: mi-ecommerce-frontend
+    restart: unless-stopped
+    working_dir: /usr/src/app
+    volumes:
+      - ./frontend:/usr/src/app
+      - /usr/src/app/node_modules
+    env_file:
+      - ./.env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    command: ["/usr/src/app/docker/entrypoint/frontend-entrypoint.sh"]
+
+  workspace:
+    build:
+      context: ./workspace
+      dockerfile: Dockerfile
+    image: mi-ecommerce-workspace
+    container_name: mi-ecommerce-workspace
+    restart: "no"
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    env_file:
+      - ./.env
+    tty: true
+
+  db:
+    image: postgres:15
+    container_name: mi-ecommerce-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${DB_DATABASE}
+      - POSTGRES_USER=${DB_USERNAME}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    container_name: mi-ecommerce-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: mi-ecommerce-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+
+volumes:
+  dbdata:
+  storage:
