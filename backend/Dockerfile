@@ -13,8 +13,10 @@ RUN apt-get update && apt-get install -y \
     libxml2-dev \
     curl \
     zip \
+    postgresql-client \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd pdo pdo_pgsql zip xml mbstring
+    && docker-php-ext-install -j$(nproc) gd pdo pdo_pgsql zip xml mbstring \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
