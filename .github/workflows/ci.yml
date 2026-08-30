@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, feat/docker-setup ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-tests:
+    name: Backend tests (Laravel/PHP)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_DB: mi_supermercado
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mi_supermercado"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libzip-dev zip libicu-dev libpng-dev libxml2-dev
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: pdo_pgsql, mbstring, bcmath, xml, zip, intl, gd, curl
+          coverage: none
+
+      - name: Composer self-update & allow more memory
+        working-directory: backend
+        run: |
+          composer self-update --2 || true
+          echo "COMPOSER_MEMORY_LIMIT=-1" >> $GITHUB_ENV
+
+      - name: Setup composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install backend dependencies (composer)
+        working-directory: backend
+        env:
+          COMPOSER_MEMORY_LIMIT: -1
+        run: composer install --no-progress --no-suggest --prefer-dist --no-interaction
+
+      - name: Create backend .env for tests and generate APP_KEY
+        working-directory: backend
+        run: |
+          cat > .env <<'EOF'
+          APP_NAME=Laravel
+          APP_ENV=testing
+          APP_KEY=base64:PLACEHOLDER
+          APP_DEBUG=true
+          APP_URL=http://localhost
+
+          LOG_CHANNEL=stack
+
+          DB_CONNECTION=pgsql
+          DB_HOST=127.0.0.1
+          DB_PORT=5432
+          DB_DATABASE=mi_supermercado
+          DB_USERNAME=postgres
+          DB_PASSWORD=secret
+
+          BROADCAST_DRIVER=log
+          CACHE_DRIVER=file
+          QUEUE_CONNECTION=sync
+          SESSION_DRIVER=file
+          SESSION_LIFETIME=120
+          EOF
+
+          php artisan key:generate --force
+
+      - name: Wait for Postgres
+        run: |
+          for i in {1..30}; do
+            pg_isready -h 127.0.0.1 -p 5432 -U postgres && break
+            echo "Waiting for Postgres... ($i)"
+            sleep 2
+          done
+
+      - name: Run migrations
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: mi_supermercado
+          DB_USERNAME: postgres
+          DB_PASSWORD: secret
+          APP_ENV: testing
+        run: php artisan migrate --force --no-interaction
+
+      - name: Run test suite
+        working-directory: backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: mi_supermercado
+          DB_USERNAME: postgres
+          DB_PASSWORD: secret
+          APP_ENV: testing
+        run: php artisan test --verbose
