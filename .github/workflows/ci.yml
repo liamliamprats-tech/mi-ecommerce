@@ -26,12 +26,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libzip-dev zip libicu-dev libpng-dev libxml2-dev
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
-          extensions: pdo_pgsql
+          extensions: pdo_pgsql, mbstring, bcmath, xml, zip, intl, gd, curl
           coverage: none
+
+      - name: Composer self-update & allow more memory
+        working-directory: backend
+        run: |
+          composer self-update --2 || true
+          echo "COMPOSER_MEMORY_LIMIT=-1" >> $GITHUB_ENV
 
       - name: Setup composer cache
         uses: actions/cache@v4
@@ -43,6 +54,8 @@ jobs:
 
       - name: Install backend dependencies (composer)
         working-directory: backend
+        env:
+          COMPOSER_MEMORY_LIMIT: -1
         run: composer install --no-progress --no-suggest --prefer-dist --no-interaction
 
       - name: Create backend .env for tests and generate APP_KEY
@@ -75,7 +88,7 @@ jobs:
 
       - name: Wait for Postgres
         run: |
-          for i in {1..15}; do
+          for i in {1..30}; do
             pg_isready -h 127.0.0.1 -p 5432 -U postgres && break
             echo "Waiting for Postgres... ($i)"
             sleep 2
